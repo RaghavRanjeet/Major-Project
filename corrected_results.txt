@@ -1,0 +1,138 @@
+
+========================================================================
+  STEP 0 -- DATA LOADING & PREPROCESSING
+========================================================================
+  Samples      : 77
+  PD / Control : 16 / 61
+  Raw features : 305
+  After filter : 180  (prevalence >= 5%)
+
+========================================================================
+  STEP 1 -- WHY THE OLD AUC WAS INFLATED
+========================================================================
+
+  The old pipeline ranked features using LR coefficients fitted on ALL
+  77 samples (including future test folds), then evaluated subsets of
+  those pre-selected features via CV.  This is data leakage.
+
+  FIX: SelectKBest is now INSIDE the sklearn Pipeline.
+  On each CV fold, feature selection uses ONLY training data.
+
+
+========================================================================
+  STEP 2 -- NESTED CV (Outer 5-fold, Inner 3-fold)
+========================================================================
+  Outer loop: generalisation estimate
+  Inner loop: tunes C for LR via GridSearchCV
+  Feature selection (SelectKBest) is INSIDE the pipeline.
+
+
+  -- Evaluating: Full (180) features --
+    LR L2 :  AUC = 0.7482 +/- 0.1633  [0.692, 0.938, 0.611, 0.944, 0.556]
+    RF    :  AUC = 0.5837 +/- 0.1916  [0.897, 0.521, 0.444, 0.694, 0.361]
+
+  -- Evaluating: Top 30 features --
+    LR L2 :  AUC = 0.5910 +/- 0.2993  [0.872, 0.667, 0.361, 0.917, 0.139]
+    RF    :  AUC = 0.5809 +/- 0.1914  [0.897, 0.562, 0.417, 0.667, 0.361]
+
+  -- Evaluating: Top 20 features --
+    LR L2 :  AUC = 0.6465 +/- 0.2537  [0.795, 0.854, 0.444, 0.889, 0.250]
+    RF    :  AUC = 0.6535 +/- 0.1888  [0.872, 0.646, 0.444, 0.861, 0.444]
+
+========================================================================
+  STEP 3 -- REPEATED STRATIFIED CV (10x5-fold)
+========================================================================
+  LR Top-30             AUC = 0.6733 +/- 0.1838
+  LR Top-20             AUC = 0.6755 +/- 0.1572
+  LR Full (180)         AUC = 0.7412 +/- 0.1614
+  RF Full               AUC = 0.5838 +/- 0.2068
+
+========================================================================
+  STEP 4 -- RESULTS TABLE
+========================================================================
+Model   Features    AUC    Std
+   LR Full (180) 0.7482 0.1633
+   RF Full (180) 0.5837 0.1916
+   LR     Top 30 0.5910 0.2993
+   RF     Top 30 0.5809 0.1914
+   LR     Top 20 0.6465 0.2537
+   RF     Top 20 0.6535 0.1888
+
+  Saved: final_results_table.csv
+
+========================================================================
+  STEP 5 -- MODEL COMPARISON CHART
+========================================================================
+  Saved: model_comparison.png
+
+========================================================================
+  STEP 6 -- ROC CURVES
+========================================================================
+  Saved: roc_curve_enhanced.png
+
+========================================================================
+  STEP 7 -- STABILITY BOXPLOT
+========================================================================
+  Saved: cv_stability.png
+
+========================================================================
+  STEP 8 -- SHAP ANALYSIS
+========================================================================
+  SHAP on final model fitted on ALL data (after evaluation).
+  This explains the model, not its generalisation.
+
+
+  -- Top 20 biomarkers --
+
+    #  Species                                      |SHAP|    Direction
+  --------------------------------------------------------------------
+    1  Bacteroides xylanisolvens                  1.125873    v PD risk
+    2  Alistipes indistinctus                     0.912961    ^ PD risk
+    3  Clostridium leptum                         0.764030    v PD risk
+    4  Eubacterium ventriosum                     0.729726    ^ PD risk
+    5  Methanobrevibacter smithii                 0.699883    v PD risk
+    6  Oscillibacter sp CAG 241                   0.693461    ^ PD risk
+    7  Bacteroides fragilis                       0.647457    v PD risk
+    8  Eubacterium sp CAG 38                      0.596887    ^ PD risk
+    9  Alistipes inops                            0.449473    v PD risk
+   10  Holdemanella biformis                      0.438399    v PD risk
+   11  Ruthenibacterium lactatiformans            0.425061    v PD risk
+   12  Veillonella parvula                        0.394355    ^ PD risk
+   13  Firmicutes bacterium CAG 110               0.382699    ^ PD risk
+   14  Slackia isoflavoniconvertens               0.358349    ^ PD risk
+   15  Coprobacter fastidiosus                    0.347484    v PD risk
+   16  Eubacterium sp CAG 251                     0.309660    v PD risk
+   17  Clostridium scindens                       0.302008    ^ PD risk
+   18  Bacteroides thetaiotaomicron               0.282703    ^ PD risk
+   19  Bifidobacterium pseudocatenulatum          0.258576    v PD risk
+   20  Clostridium asparagiforme                  0.246378    ^ PD risk
+  Saved: shap_summary.png
+  Saved: shap_bar.png
+  Saved: feature_importance.csv
+
+========================================================================
+  STEP 9 -- FEATURE IMPORTANCE PLOT
+========================================================================
+  Saved: feature_importance_enhanced.png
+
+========================================================================
+  STEP 10 -- SAVE FINAL MODEL
+========================================================================
+  Saved: model_lr_final.pkl
+
+========================================================================
+  FINAL INTERPRETATION
+========================================================================
+
+  PREVIOUS AUC (~0.98): INFLATED by data leakage.
+    Feature selection used ALL samples -> leaked test info.
+
+  CORRECTED AUC (0.75): Honest estimate.
+    SelectKBest inside Pipeline, nested CV, no leakage.
+
+  Best model : LR with Full (180) features
+  Best AUC   : 0.7482 +/- 0.1633
+  Method     : Nested CV (5-fold outer, 3-fold inner)
+
+  Corrected pipeline complete.
+
